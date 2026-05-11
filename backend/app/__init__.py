@@ -1,0 +1,1 @@
+"""Cognition demo FastAPI package."""

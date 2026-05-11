@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Control Plane for Autonomous Software Engineers: Devin</title>
+    <link rel="stylesheet" href="/assets/styles.css?v=20260511-01" />
+  </head>
+  <body>
+    <div class="cp-shell">
+      <header class="cp-titlebar">
+        <div class="cp-title">
+          <h1>Control Plane for Autonomous Software Engineers: Devin</h1>
+        </div>
+        <div class="cp-titlebar-meta">
+          <span id="health-pill" class="pill">Loading</span>
+          <button id="reset-demo" type="button" class="ghost small">Reset</button>
+        </div>
+      </header>
+
+      <div class="cp-body">
+        <nav class="cp-nav" aria-label="Control plane navigation">
+          <button class="cp-nav-item active" data-view="trigger" type="button">Trigger</button>
+          <button class="cp-nav-item" data-view="playbooks" type="button">Playbooks</button>
+          <button class="cp-nav-item" data-view="repositories" type="button">Repositories</button>
+          <button class="cp-nav-item" data-view="outputs" type="button">Outputs</button>
+          <button class="cp-nav-item" data-view="observability" type="button">Observability</button>
+        </nav>
+
+        <main class="cp-main">
+          <!-- Trigger view -->
+          <section class="cp-view active" id="view-trigger" data-view="trigger">
+            <div class="cp-toolbar">
+              <div class="cp-filter-pills" role="tablist" aria-label="Trigger filters">
+                <button class="cp-pill active" data-filter="all" type="button">All</button>
+                <button class="cp-pill" data-filter="schedule" type="button">Scheduled</button>
+                <button class="cp-pill" data-filter="webhook" type="button">Webhook</button>
+                <button class="cp-pill" data-filter="other" type="button">Others</button>
+              </div>
+              <div class="cp-toolbar-actions">
+                <button id="add-trigger" type="button" class="cp-add">+ Trigger</button>
+                <button id="sync-schedules" type="button" class="ghost small" title="Reconcile trigger rows with the live Devin schedule list">Sync schedules</button>
+                <span id="schedule-status" class="schedule-status" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+            <div class="cp-table-wrap">
+              <table class="cp-table" id="trigger-table">
+                <thead>
+                  <tr>
+                    <th>Trigger Slug</th>
+                    <th>Name</th>
+                    <th>Spec</th>
+                    <th>Type</th>
+                    <th class="cp-col-actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="trigger-rows"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Playbooks view -->
+          <section class="cp-view" id="view-playbooks" data-view="playbooks">
+            <div class="cp-toolbar">
+              <h2>Devin Playbooks</h2>
+              <div class="cp-toolbar-actions">
+                <button id="add-playbook" type="button" class="cp-add">+ Playbook</button>
+                <button id="refresh-playbooks" type="button" class="ghost small">Refresh</button>
+                <span id="playbooks-status" class="helper" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+            <p class="cp-helper">
+              Playbooks are reusable instructions Devin sessions and schedules can reference. Link
+              one to a scheduled trigger from the trigger row's Edit dialog. Editing here updates
+              the playbook in your Devin organization (v3 org-level playbook API).
+            </p>
+            <div class="cp-table-wrap">
+              <table class="cp-table" id="playbook-table">
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Macro</th>
+                    <th>Used by</th>
+                    <th>Updated</th>
+                    <th class="cp-col-actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="playbook-rows"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Repositories view -->
+          <section class="cp-view" id="view-repositories" data-view="repositories">
+            <div class="cp-toolbar">
+              <h2>Repositories</h2>
+              <div class="cp-toolbar-actions">
+                <span id="github-repo" class="helper">Loading repository</span>
+                <button id="make-repo-active" type="button" class="ghost small" hidden>
+                  Make active
+                </button>
+                <button id="sync-github" type="button" class="ghost small">Sync issues</button>
+                <button id="refresh-github" type="button" class="ghost small">Refresh</button>
+              </div>
+            </div>
+            <p class="cp-helper">
+              Each tab is a GitHub repo this control plane is watching. The repo marked
+              <strong>Active</strong> is the one Devin sessions, imports, and strict webhooks use.
+              Other tabs are read-only for browsing issues and PRs unless you promote them with
+              <strong>Make active</strong> in the toolbar (or save via <strong>+ Repo</strong>). Use
+              <strong>×</strong> on a tab to remove it; removing <strong>Active</strong> promotes the
+              next tab (or resets settings to your env defaults if it was the only tab).
+            </p>
+            <div class="cp-repo-tabs" role="tablist" aria-label="Repository tabs">
+              <div class="cp-repo-tabstrip" id="repo-tabstrip"></div>
+              <button id="add-repo-tab" type="button" class="cp-repo-add" title="Add another repo as a tab">+ Repo</button>
+            </div>
+            <div class="cp-split">
+              <div>
+                <h4>Open issues</h4>
+                <div id="github-issues" class="cp-stack"></div>
+              </div>
+              <div>
+                <h4>Open PRs</h4>
+                <div id="github-pulls" class="cp-stack"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Outputs view -->
+          <section class="cp-view" id="view-outputs" data-view="outputs">
+            <div class="cp-toolbar">
+              <h2>Outputs</h2>
+              <div class="cp-toolbar-actions">
+                <button id="refresh-tasks" type="button" class="ghost small">Refresh</button>
+              </div>
+            </div>
+            <div class="cp-table-wrap">
+              <table class="cp-table" id="output-table">
+                <thead>
+                  <tr>
+                    <th>Trigger Slug</th>
+                    <th>Name</th>
+                    <th>Output</th>
+                    <th class="cp-col-actions">Links</th>
+                  </tr>
+                </thead>
+                <tbody id="output-rows"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Observability view -->
+          <section class="cp-view" id="view-observability" data-view="observability">
+            <div class="cp-toolbar">
+              <h2>Observability</h2>
+              <div class="cp-toolbar-actions">
+                <span id="observability-scope" class="pill">Cross-repo</span>
+                <button id="refresh-observability" type="button" class="ghost small">Refresh</button>
+                <span id="observability-status" class="helper" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+            <p class="cp-helper">
+              These numbers aggregate every repository this control plane is watching. Opening this
+              tab or clicking <strong>Refresh</strong> reconciles the active repo's task state with
+              GitHub (closed issues, merged or closed PRs); other repos refresh on their next
+              activity or when promoted to active.
+            </p>
+            <div id="leader-summary" class="leader-summary"></div>
+            <div id="metric-cards" class="metric-cards"></div>
+            <div class="cp-split">
+              <div>
+                <h4>Lane throughput</h4>
+                <div id="lane-table"></div>
+              </div>
+              <div>
+                <h4>Recent events</h4>
+                <div id="event-feed" class="event-feed"></div>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- Add Repo modal -->
+    <div id="repo-modal" class="cp-modal hidden" hidden role="dialog" aria-modal="true" aria-labelledby="repo-modal-title">
+      <div class="cp-modal-card cp-modal-card-wide">
+        <header class="cp-modal-header">
+          <h3 id="repo-modal-title">Add a GitHub repository</h3>
+          <button id="repo-modal-close" type="button" class="ghost small">Close</button>
+        </header>
+        <p class="cp-helper">
+          Saving sets this repo as <strong>Active</strong> (Devin runs against it) and pins it as a tab.
+          For live Devin sessions, the repo must also be permitted on Devin.
+        </p>
+        <div class="cp-modal-toolbar">
+          <button type="button" id="load-my-repos" class="ghost small">Load my repos</button>
+        </div>
+        <div class="repo-field-grid">
+          <div class="field-stack repo-search-wrap">
+            <label for="repo-search">Search GitHub</label>
+            <input id="repo-search" type="search" placeholder="Repo search&hellip;" autocomplete="off" />
+            <div id="repo-search-results" class="repo-dropdown hidden" hidden aria-live="polite"></div>
+          </div>
+          <div class="field-stack">
+            <label for="repo-owner">Owner</label>
+            <input id="repo-owner" type="text" autocomplete="organization" />
+          </div>
+          <div class="field-stack">
+            <label for="repo-name">Name</label>
+            <input id="repo-name" type="text" autocomplete="off" />
+          </div>
+        </div>
+        <div class="field-stack">
+          <label for="devin-repo-url">Devin clone URL override (optional)</label>
+          <input id="devin-repo-url" type="text" placeholder="HTTPS or SSH, left blank defaults to GitHub HTTPS" autocomplete="off" />
+        </div>
+        <div class="repo-actions">
+          <button type="button" id="save-repo-settings">Save active repo</button>
+          <span id="repo-settings-status" class="helper"></span>
+        </div>
+        <div id="repo-fallback-chips" class="repo-chips"></div>
+      </div>
+    </div>
+
+    <!-- Add Trigger modal -->
+    <div id="trigger-modal" class="cp-modal hidden" hidden role="dialog" aria-modal="true" aria-labelledby="trigger-modal-title">
+      <div class="cp-modal-card">
+        <header class="cp-modal-header">
+          <h3 id="trigger-modal-title">Add trigger</h3>
+          <button id="trigger-modal-close" type="button" class="ghost small">Close</button>
+        </header>
+        <p class="cp-helper">Choose a trigger to register. The Devin schedule uses your organization-scoped Devin API.</p>
+        <div class="cp-modal-options">
+          <button type="button" class="cp-option" data-action="schedule">
+            <strong>Scheduled Devin sweep</strong>
+            <span class="helper">Recurring Devin session for the active repository</span>
+          </button>
+          <button type="button" class="cp-option" data-action="webhook">
+            <strong>GitHub issues webhook</strong>
+            <span class="helper">Configure your fork to POST to /api/webhooks/github</span>
+          </button>
+          <button type="button" class="cp-option" data-action="sync">
+            <strong>Manual GitHub sync</strong>
+            <span class="helper">Pull existing devin-fix issues now</span>
+          </button>
+          <button type="button" class="cp-option" data-action="custom">
+            <strong>Custom trigger</strong>
+            <span class="helper">Register an arbitrary trigger row in the registry</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit Trigger modal -->
+    <div id="trigger-edit-modal" class="cp-modal hidden" hidden role="dialog" aria-modal="true" aria-labelledby="trigger-edit-modal-title">
+      <div class="cp-modal-card">
+        <header class="cp-modal-header">
+          <h3 id="trigger-edit-modal-title">Edit trigger</h3>
+          <button id="trigger-edit-modal-close" type="button" class="ghost small">Close</button>
+        </header>
+        <p class="cp-helper" id="trigger-edit-helper">Update the trigger registry entry. Changes persist server-side.</p>
+        <input type="hidden" id="trigger-edit-original-slug" value="" />
+        <div class="field-stack">
+          <label for="trigger-edit-slug">Trigger slug</label>
+          <input id="trigger-edit-slug" type="text" autocomplete="off" placeholder="kebab-case-slug" />
+        </div>
+        <div class="field-stack">
+          <label for="trigger-edit-name">Name</label>
+          <input id="trigger-edit-name" type="text" autocomplete="off" />
+        </div>
+        <div class="field-stack">
+          <label for="trigger-edit-type">Type</label>
+          <select id="trigger-edit-type">
+            <option value="schedule">schedule</option>
+            <option value="webhook">webhook</option>
+            <option value="manual">manual</option>
+            <option value="other">other</option>
+          </select>
+        </div>
+        <div class="field-stack">
+          <label for="trigger-edit-spec">Spec</label>
+          <input id="trigger-edit-spec" type="text" autocomplete="off" placeholder="cron 0 9 * * 1-5, issues.opened, ..." />
+        </div>
+        <div class="field-stack" id="trigger-edit-playbook-wrap">
+          <label for="trigger-edit-playbook">Devin playbook</label>
+          <select id="trigger-edit-playbook">
+            <option value="">(none)</option>
+          </select>
+          <span class="helper" id="trigger-edit-playbook-helper">Schedule triggers push the playbook id to Devin alongside a slim per-repo prompt. Other trigger types record the binding for the control plane to consume.</span>
+        </div>
+        <div class="field-stack">
+          <label for="trigger-edit-prompt">Custom prompt override (optional)</label>
+          <textarea id="trigger-edit-prompt" rows="5" placeholder="Optional. Appended after the playbook body and per-repo context when this trigger fires."></textarea>
+          <span class="helper">Layered on top of the bound playbook body. Leave empty to send only the playbook body + per-repo context.</span>
+        </div>
+        <div class="repo-actions">
+          <button type="button" id="trigger-edit-save">Save trigger</button>
+          <span id="trigger-edit-status" class="helper"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit Playbook modal -->
+    <div id="playbook-edit-modal" class="cp-modal hidden" hidden role="dialog" aria-modal="true" aria-labelledby="playbook-edit-modal-title">
+      <div class="cp-modal-card cp-modal-card-wide">
+        <header class="cp-modal-header">
+          <h3 id="playbook-edit-modal-title">New playbook</h3>
+          <button id="playbook-edit-modal-close" type="button" class="ghost small">Close</button>
+        </header>
+        <p class="cp-helper" id="playbook-edit-helper">Authoring fields for a Devin org-level playbook.</p>
+        <input type="hidden" id="playbook-edit-id" value="" />
+        <div class="field-stack">
+          <label for="playbook-edit-title">Title</label>
+          <input id="playbook-edit-title" type="text" autocomplete="off" placeholder="e.g. Superset nightly remediation" />
+        </div>
+        <div class="field-stack">
+          <label for="playbook-edit-macro">Macro (optional, must start with !)</label>
+          <input id="playbook-edit-macro" type="text" autocomplete="off" placeholder="!my_macro" />
+        </div>
+        <div class="field-stack">
+          <label for="playbook-edit-body">Body</label>
+          <textarea id="playbook-edit-body" rows="14" placeholder="Durable, repo-agnostic instructions Devin should follow."></textarea>
+        </div>
+        <div class="repo-actions">
+          <button type="button" id="playbook-edit-save">Create playbook</button>
+          <span id="playbook-edit-status" class="helper"></span>
+        </div>
+      </div>
+    </div>
+
+    <script src="/assets/app.js?v=20260511-04" defer></script>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+services:
+  cognition-demo:
+    build:
+      context: .
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
+        PIP_EXTRA_INDEX_URL: ${PIP_EXTRA_INDEX_URL:-}
+        PIP_TRUSTED_HOST: ${PIP_TRUSTED_HOST:-}
+    image: cognition-demo:latest
+    ports:
+      - "8000:8000"
+    environment:
+      DEVIN_API_KEY: ${DEVIN_API_KEY:-}
+      DEVIN_ORG_ID: ${DEVIN_ORG_ID:-}
+      GITHUB_REPO_URL: ${GITHUB_REPO_URL:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    volumes:
+      - cognition-demo-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  cognition-demo-data:
